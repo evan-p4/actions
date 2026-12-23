@@ -130,7 +130,11 @@ async function acquireR(version: IRVersion) {
         });
       }
     } else {
+      const linuxUtils = getUtilsInput("install-linux-utils");
       await acquireRUbuntu(version);
+      await core.group("Installing Linux utils", async () => {
+        await acquireUtilsLinux(linuxUtils);
+      });
     }
   } catch (error) {
     core.debug(`${error}`);
@@ -283,9 +287,11 @@ async function acquireFortranMacOSOld(): Promise<string> {
   return "/";
 }
 
+type UtilsInput = "auto" | "true" | "false";
+
 // Returns the value of a utils input, lower cased, "auto" if it is empty.
 // Throws if it is not "auto", "true" or "false".
-function getUtilsInput(name: string): "auto" | "true" | "false" {
+function getUtilsInput(name: string): UtilsInput {
   const input = (core.getInput(name) || "auto").toLowerCase();
   if (input !== "auto" && input !== "true" && input !== "false") {
     throw `Invalid value for ${name}: '${input}', must be 'auto', 'true' or 'false'.`;
@@ -301,7 +307,7 @@ function reportUtilsFailure(name: string, message: string, required: boolean) {
   }
   core.warning(
     `${message}. Continuing without them. ` +
-      `Set \`${name}: false\` to skip installing them.`
+      `Set \`${name}: false\` to skip installing them.`,
   );
 }
 
@@ -379,9 +385,8 @@ async function removeOpenmpFlags() {
   }
 }
 
-async function acquireUtilsLinux() {
+async function acquireUtilsLinux(input: UtilsInput) {
   // qpdf is needed by `--as-cran`
-  const input = getUtilsInput("install-linux-utils");
   if (input === "false") {
     core.info("Skipping Linux utils, `install-linux-utils` is false.");
     return;
@@ -436,9 +441,6 @@ async function acquireRUbuntu(version: IRVersion): Promise<string> {
       await exec.exec(
         "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y gdebi-core",
       );
-    });
-    await core.group("Installing Linux utils", async () => {
-      await acquireUtilsLinux();
     });
     await core.group("Installing R", async () => {
       await exec.exec("sudo gdebi", [
