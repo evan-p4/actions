@@ -1,0 +1,39 @@
+name: verify-install-linux-utils
+on:
+  push:
+    branches: [verify-install-linux-utils]
+jobs:
+  verify:
+    name: ${{ matrix.os }} ${{ matrix.value }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, value: auto, expect: present }
+          - { os: ubuntu-latest, value: "true", expect: present }
+          - { os: ubuntu-latest, value: "false", expect: absent }
+          - { os: ubuntu-latest, value: bogus, expect: setup-fails }
+          - { os: macos-latest, value: auto, expect: present }
+          - { os: macos-latest, value: "false", expect: absent }
+    steps:
+      - uses: actions/checkout@v4
+      - id: setup
+        uses: ./setup-r
+        continue-on-error: ${{ matrix.expect == 'setup-fails' }}
+        with:
+          install-linux-utils: ${{ matrix.value }}
+          install-macos-utils: ${{ matrix.value }}
+      - name: Check outcome
+        shell: bash
+        run: |
+          case "${{ matrix.expect }}" in
+            setup-fails)
+              test "${{ steps.setup.outcome }}" = failure ;;
+            present)
+              which qpdf gs checkbashisms
+              Rscript -e 'cat(R.version.string, "\n")' ;;
+            absent)
+              if command -v qpdf || command -v checkbashisms; then exit 1; fi
+              Rscript -e 'cat(R.version.string, "\n")' ;;
+          esac
